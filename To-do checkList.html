@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tick — To-Do List</title>
+<style>
+  :root { --bg:#e8eefc; --card:#fff; --ink:#17204a; --mute:#66709a; --line:#d5dcf0; --blue:#2f4bd8; --mark:#ffe45c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#10152e; --card:#1a2145; --ink:#eef1ff; --mute:#9ea8d6; --line:#2e3868; --blue:#8ea0ff; --mark:#6b5d00; }
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; padding:32px 16px; }
+  main { max-width:460px; margin:auto; background:var(--card); border-radius:16px; padding:24px; }
+  h1 { font-size:2rem; }
+  p { color:var(--mute); margin:4px 0 16px; }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; min-width:0; padding:12px; font:inherit; color:inherit; background:transparent; border:2px solid var(--line); border-radius:8px; }
+  button { font:inherit; cursor:pointer; border:0; background:none; color:var(--mute); padding:6px 10px; border-radius:8px; }
+  form button { background:var(--blue); color:var(--card); font-weight:600; padding:0 18px; }
+  nav { display:flex; gap:4px; margin:16px 0 8px; }
+  nav button[aria-pressed=true] { background:var(--mark); color:var(--ink); }
+  ul { list-style:none; padding:0; }
+  li { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  li input { width:20px; height:20px; accent-color:var(--blue); }
+  li span { flex:1; overflow-wrap:anywhere; }
+  li.done span { text-decoration:line-through; color:var(--mute); }
+  #empty { text-align:center; margin:24px 0 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tick ✔</h1>
+  <p id="count"></p>
+  <form id="form">
+    <input type="text" id="text" placeholder="What needs doing?" aria-label="New task" autocomplete="off">
+    <button>Add</button>
+  </form>
+  <nav>
+    <button data-f="all">All</button>
+    <button data-f="active">Active</button>
+    <button data-f="done">Done</button>
+  </nav>
+  <ul id="list"></ul>
+  <p id="empty">Nothing here. Add a task above.</p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let tasks = [], filter = "all";
+
+  // Load saved tasks from the browser
+  try { tasks = JSON.parse(localStorage.getItem("tasks")) || []; } catch (e) {}
+
+  function save() {
+    try { localStorage.setItem("tasks", JSON.stringify(tasks)); } catch (e) {}
+    render();
+  }
+
+  function render() {
+    $("list").innerHTML = "";
+    const shown = tasks.filter(t => filter === "all" || t.done === (filter === "done"));
+
+    shown.forEach(task => {
+      const li = document.createElement("li");
+      li.className = task.done ? "done" : "";
+
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = task.done;
+      box.onchange = () => { task.done = box.checked; save(); };
+
+      const span = document.createElement("span");
+      span.textContent = task.text;
+
+      const del = document.createElement("button");
+      del.textContent = "Delete";
+      del.onclick = () => { tasks = tasks.filter(t => t !== task); save(); };
+
+      li.append(box, span, del);
+      $("list").append(li);
+    });
+
+    const left = tasks.filter(t => !t.done).length;
+    $("count").textContent = left + (left === 1 ? " task left" : " tasks left");
+    $("empty").hidden = shown.length > 0;
+    document.querySelectorAll("nav button").forEach(b =>
+      b.setAttribute("aria-pressed", b.dataset.f === filter));
+  }
+
+  $("form").onsubmit = e => {
+    e.preventDefault();
+    const text = $("text").value.trim();
+    if (!text) return;
+    tasks.push({ text, done: false });
+    $("text").value = "";
+    save();
+  };
+
+  document.querySelectorAll("nav button").forEach(b =>
+    b.onclick = () => { filter = b.dataset.f; render(); });
+
+  render();
+</script>
+</body>
+</html>
